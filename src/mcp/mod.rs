@@ -286,10 +286,23 @@ pub struct Mcp {
     /// server the frame the document changes, so this is when the last one
     /// was sent.
     pub(crate) doc_rev: (u64, u64, Instant),
+    /// Calls from inside this window (the AI Assistant panel): they take
+    /// the same gate, confirmation and activity log as a client's, without
+    /// the server having to listen.
+    pub(crate) local_tx: Sender<Job>,
+    local_rx: Receiver<Job>,
+}
+
+impl Mcp {
+    /// A sender for in-window calls (the AI Assistant).
+    pub fn local_sender(&self) -> Sender<Job> {
+        self.local_tx.clone()
+    }
 }
 
 impl Default for Mcp {
     fn default() -> Self {
+        let (local_tx, local_rx) = std::sync::mpsc::channel();
         Mcp {
             settings: McpSettings::default(),
             settings_file: None,
@@ -310,6 +323,8 @@ impl Default for Mcp {
             session_json: String::new(),
             session_t: None,
             doc_rev: (0, 0, Instant::now()),
+            local_tx,
+            local_rx,
         }
     }
 }
@@ -504,10 +519,11 @@ impl crate::app::Editor {
             self.mcp.doc_rev = (rev.0, rev.1, Instant::now());
         }
         self.mcp_publish_session();
-        if self.mcp.server.is_none() {
+        let mut jobs: Vec<Job> = self.mcp.local_rx.try_iter().collect();
+        if self.mcp.server.is_none() && jobs.is_empty() && self.mcp.pending.is_empty() && self.mcp.confirm.is_empty() {
             return;
         }
-        let jobs: Vec<Job> = self.mcp.server.as_ref().map(|s| s.jobs.try_iter().collect()).unwrap_or_default();
+        jobs.extend(self.mcp.server.as_ref().map(|s| s.jobs.try_iter().collect::<Vec<_>>()).unwrap_or_default());
         for job in jobs {
             let act = self.mcp.log_start(&job);
             match self.mcp_gate(&job) {

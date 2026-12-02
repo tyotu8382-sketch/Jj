@@ -329,6 +329,8 @@ pub struct Editor {
     pub control: Option<crate::control::Control>,
     /// The built-in MCP server and its panel (src/mcp).
     pub mcp: crate::mcp::Mcp,
+    /// The AI Assistant chat (Claude / ChatGPT) and its settings.
+    pub ai: crate::ai::Ai,
     /// File Sync: a project folder attached to the open place (src/file_sync).
     pub file_sync: crate::file_sync::FileSync,
     /// The Terrain Editor's tools and settings.
@@ -608,6 +610,7 @@ impl RustudioApp {
             #[cfg(unix)]
             control: None,
             mcp: Default::default(),
+            ai: Default::default(),
             file_sync: Default::default(),
             terrain_ed: Default::default(),
             toolbox: Default::default(),
@@ -3112,7 +3115,9 @@ impl RustudioApp {
             ed.account_window(&ctx);
             ed.cloud_windows(&ctx);
             ed.mcp_windows(&ctx);
+            ed.ai_window(&ctx);
             ed.file_sync_popover_ui(&ctx);
+            ed.ai_tick(&ctx);
             ed.mcp_tick(&ctx);
             if ed.harness.run.screenshot.is_some() {
                 ed.harness_tick(&ctx);
@@ -3378,6 +3383,7 @@ impl RustudioApp {
         }
         ed.cloud_windows(&ctx);
         ed.mcp_windows(&ctx);
+        ed.ai_window(&ctx);
         ed.file_sync_popover_ui(&ctx);
         self.watchdog.stage("dock UI", "harness and screenshot readback");
         self.finish_frame(&ctx, frame_start, dt);
@@ -3424,6 +3430,7 @@ impl RustudioApp {
         ed.harness_tick(&ctx);
         #[cfg(unix)]
         ed.control_tick(&ctx);
+        ed.ai_tick(&ctx);
         ed.mcp_tick(&ctx);
         ed.edit_audio_tick();
         ed.ui_shots_tick(&ctx);
