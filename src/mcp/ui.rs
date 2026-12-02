@@ -27,7 +27,13 @@ const GREEN: Color32 = Color32::from_rgb(72, 199, 116);
 
 /// Where this rustudio binary is (for the stdio command).
 fn exe() -> String {
-    std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "rustudio".into())
+    // On Android the process is started by the VM launcher, so current_exe() is
+    // /system/bin/app_process64, which knows nothing about `mcp`. Fall back to the name.
+    std::env::current_exe()
+        .ok()
+        .filter(|p| !p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("app_process")))
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| "rustudio".into())
 }
 
 fn shell_quote(s: &str) -> String {
