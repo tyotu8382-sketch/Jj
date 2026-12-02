@@ -99,7 +99,7 @@ impl Editor {
             .get("ai.button")
             .map(|r| egui::pos2(r.max.x + 40.0, r.max.y + 6.0))
             .unwrap_or(egui::pos2(screen.right() - 8.0, 56.0));
-        let at = egui::pos2(at.x.clamp(w + 8.0, screen.right() - 8.0), at.y);
+        let at = egui::pos2(at.x.min(screen.right() - 8.0).max(screen.left() + w + 8.0), at.y);
         let mut open = true;
         egui::Window::new("AI Assistant")
             .id(egui::Id::new("ai_panel"))
@@ -392,17 +392,15 @@ impl Editor {
                     .return_key(None);
                 let resp = ui.add(te);
                 // Enter sends; Shift+Enter is a new line.
-                let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+                let enter = (resp.has_focus() || resp.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
                 if enter && self.ai.input.ends_with('\n') {
                     self.ai.input.pop();
                 }
+                // (while busy the text stays for after)
                 if enter && !busy && !self.ai.input.trim().is_empty() {
                     let t = std::mem::take(&mut self.ai.input);
                     self.ai_send(t);
-                } else if enter && !busy {
-                    // nothing to send
-                } else if enter {
-                    // busy: keep the text for after
+                    resp.request_focus();
                 }
                 ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                     let (r, b) = ui.allocate_exact_size(Vec2::splat(btn), Sense::click());

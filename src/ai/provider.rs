@@ -31,6 +31,16 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const MAX_TOOL_TEXT: usize = 40_000;
 
 const ANTHROPIC_URL: &str = "https://api.anthropic.com/v1/messages";
+/// Test servers: `RUSTUDIO_AI_ANTHROPIC_URL` / `RUSTUDIO_AI_OPENAI_URL`
+/// replace the endpoints (tests/ai_mock.py answers like either API).
+fn url(var: &str, default: &str) -> String {
+    std::env::var(var).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| default.to_string())
+}
+
+/// Models the API's server-side fallback takes (Haiku has none).
+fn has_fallback(model: &str) -> bool {
+    ["claude-opus-5", "claude-sonnet-5-5", "claude-fable-5"].iter().any(|p| model.starts_with(p))
+}
 const ANTHROPIC_VERSION: &str = "2026-10-21";
 /// Lets the API re-run a declined request on a fallback model.
 const ANTHROPIC_BETA: &str = "server-side-fallback-2026-07-01";
@@ -288,20 +298,19 @@ fn post(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)], body: &J) -> R
 // ---- Claude (Anthropic Messages API)
 
 fn claude_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], h: &mut History) -> Result<Reply, String> {
-    let body = json!({
+    let mut body = json!({
         "model": cfg.model,
         "max_tokens": 16000,
         "system": system,
         "tools": tools,
         "messages": h.messages,
-        "fallbacks": "default",
     });
-    let v = post(
-        agent,
-        ANTHROPIC_URL,
-        &[("x-api-key", &cfg.key), ("anthropic-version", ANTHROPIC_VERSION), ("anthropic-beta", ANTHROPIC_BETA)],
-        &body,
-    )?;
+    let mut headers = vec![("x-api-key", cfg.key.as_str()), ("anthropic-version", ANTHROPIC_VERSION)];
+    if has_fallback(&cfg.model) {
+        body["fallbacks"] = json!("default");
+        headers.push(("anthropic-beta", ANTHROPIC_BETA));
+    }
+    let v = post(agent, &url("RUSTUDIO_AI_ANTHROPIC_URL", ANTHROPIC_URL), &headers, &body)?;
     let content = v["content"].as_array().cloned().unwrap_or_default();
     let stop = v["stop_reason"].as_str().unwrap_or("");
     let mut text = String::new();
@@ -373,7 +382,7 @@ fn openai_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], 
     messages.extend(h.messages.iter().cloned());
     let body = json!({ "model": cfg.model, "messages": messages, "tools": tools });
     let auth = format!("Bearer {}", cfg.key);
-    let v = post(agent, OPENAI_URL, &[("authorization", &auth)], &body)?;
+    let v = post(agent, &url("RUSTUDIO_AI_OPENAI_URL", OPENAI_URL), &[("authorization", &auth)], &body)?;
     let choice = &v["choices"][0];
     let msg = &choice["message"];
     let text = msg["content"].as_str().unwrap_or("").to_string();

@@ -44,6 +44,12 @@ screen, where Studio has never run.
   avatars, use DataStores, and join Team Create.
 - **MCP server:** AI agents can read and edit an open place, run Luau, press
   Play and send input (`rustudio mcp`).
+- **AI Assistant:** the **AI** button in the top bar opens a chat with
+  Claude or ChatGPT that builds in the open place with those same tools,
+  no computer needed (made for the phone). Paste an API key from
+  console.anthropic.com or platform.openai.com (pay-as-you-go API credit,
+  kept on the device), pick a model, and describe what to make.
+  `src/ai/`; `tests/ai_mock.py` stands in for both APIs offline.
 - **Profiler:** a MicroProfiler window (Ctrl+F6) and command-line captures
   ([docs/PROFILING.md](docs/PROFILING.md)).
 

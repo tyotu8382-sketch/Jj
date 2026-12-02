@@ -66,6 +66,8 @@ pub struct Ai {
     pub repaint: Option<egui::Context>,
     /// Scroll the chat to the end on the next frame.
     pub scroll_down: bool,
+    /// A message to send once the editor is up (RUSTUDIO_AI_SEND).
+    auto_send: Option<String>,
 }
 
 impl Ai {
@@ -79,9 +81,23 @@ impl Ai {
         if self.settings.key(self.settings.provider).is_empty() {
             self.show_settings = true;
         }
+        // Screenshots and tests: RUSTUDIO_AI_PANEL=1 opens the panel,
+        // RUSTUDIO_AI_PROVIDER=claude|openai and RUSTUDIO_AI_KEY set them
+        // for this run, RUSTUDIO_AI_SEND sends a message at the start.
         if let Ok(v) = std::env::var("RUSTUDIO_AI_PANEL") {
             self.open = !v.is_empty() && v != "0";
+            self.show_settings = v == "settings";
         }
+        match std::env::var("RUSTUDIO_AI_PROVIDER").as_deref() {
+            Ok("openai") | Ok("chatgpt") => self.settings.provider = Provider::OpenAi,
+            Ok("claude") => self.settings.provider = Provider::Claude,
+            _ => {}
+        }
+        if let Ok(k) = std::env::var("RUSTUDIO_AI_KEY") {
+            *self.settings.key_mut(self.settings.provider) = k;
+            self.show_settings = false;
+        }
+        self.auto_send = std::env::var("RUSTUDIO_AI_SEND").ok().filter(|s| !s.is_empty());
     }
 
     pub fn busy(&self) -> bool {
@@ -154,6 +170,9 @@ impl crate::app::Editor {
         self.ai.load();
         if self.ai.repaint.is_none() {
             self.ai.repaint = Some(ctx.clone());
+        }
+        if let Some(t) = self.ai.auto_send.take() {
+            self.ai_send(t);
         }
         let Some(run) = &self.ai.running else { return };
         let events: Vec<Event> = run.events.try_iter().collect();
