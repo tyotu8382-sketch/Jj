@@ -17,3 +17,4 @@ checks/**/waxley-data/
 
 # Prebuilt Android libraries fetched by tools/android/fetch-turnip.sh
 crates/rustudio-android/libs/**/*.so
+.mcp.json
