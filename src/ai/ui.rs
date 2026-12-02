@@ -449,7 +449,7 @@ fn ai_bubble(ui: &mut egui::Ui, text: &str, max: f32) {
             .stroke(Stroke::new(1.0, theme::DIVIDER))
             .show(ui, |ui| {
                 ui.set_max_width(max);
-                rich_text(ui, text);
+                ui.vertical(|ui| rich_text(ui, text));
             });
     });
     ui.add_space(8.0);
@@ -507,6 +507,7 @@ fn tool_card(ui: &mut egui::Ui, calls: &[Line], max: f32) {
         ui.add_space(10.0);
         egui::Frame::new().fill(theme::PANEL_DARK).corner_radius(10).inner_margin(Margin::symmetric(10, 6)).stroke(Stroke::new(1.0, theme::DIVIDER)).show(ui, |ui| {
             ui.set_max_width(max);
+            ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for c in calls {
                 let Line::Tool { name, args, ok, result } = c else { continue };
@@ -531,6 +532,7 @@ fn tool_card(ui: &mut egui::Ui, calls: &[Line], max: f32) {
                     ui.add(egui::Label::new(RichText::new(result).size(11.0).color(theme::ERROR)).wrap());
                 }
             }
+            });
         });
     });
     ui.add_space(8.0);
