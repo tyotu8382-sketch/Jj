@@ -30,8 +30,9 @@ function makeBody(look){const key=look.fem+'|'+look.jacket+'|'+look.hair;let b=(
   const ca=b.mesh.geometry.attributes.color,s=b.bg.slot;for(let i=0;i<b.bg.nv;i++){const c=look.col[s[i]];ca.array[i*3]=c.r;ca.array[i*3+1]=c.g;ca.array[i*3+2]=c.b}ca.needsUpdate=true;
   b.mesh.scale.setScalar(look.scale||1);b.mesh.rotation.set(0,0,0);scene.add(b.mesh);return b}
 function freeBody(b){if(!b)return;b.mesh.parent&&b.mesh.parent.remove(b.mesh);setGun(b,null);(bodyPool[b.key]=bodyPool[b.key]||[]).push(b)}
+const RPGGEO=(()=>{const g=new THREE.CylinderGeometry(1.4,1.4,20,12);g.rotateZ(PI/2);g.translate(2,1.6,0);return g})(),rpgMat=new THREE.MeshStandardMaterial({color:C('#4a5a2a'),roughness:.6,metalness:.3});
 function setGun(b,k){if(b.gunK===k)return;if(b.gun){b.gun.parent.remove(b.gun);b.gun=null}b.gunK=k;if(!k)return;
-  const g=new THREE.Mesh(gunGeo(k),gunMat);g.position.set(.15,-5.9,0);g.rotation.z=-PI/2;g.castShadow=true;b.bone.farmR.add(g);b.gun=g}
+  const g=k==='rpg'?new THREE.Mesh(RPGGEO,rpgMat):new THREE.Mesh(gunGeo(k==='shotgun'?'smg':k),gunMat);if(k==='shotgun')g.scale.set(1.7,1.05,1.05);g.position.set(.15,-5.9,0);g.rotation.z=-PI/2;g.castShadow=true;b.bone.farmR.add(g);b.gun=g}
 const LK=(o)=>({fem:!!o.fem,jacket:!!o.jacket,hair:o.hair||'',scale:o.scale,col:[o.skin,o.shirt,o.pants,o.shoes,o.hairc||'#1a120c','#0b0b0d','#f4f1ea',o.acc||o.shirt].map(C)});
 const SKINS=['#f1c9a5','#e0ac69','#c68642','#8d5524','#5c3a1e','#ffdbac','#b97a4e'],HAIRC=['#1a120c','#3a1c10','#6b4226','#c9a15b','#0c0c0c','#8a8a8a','#b8442a'];
 const SHIRTS=['#ff4d6d','#3ec1d3','#ffd23f','#ffffff','#7bd389','#ff8c42','#b388ff','#f45d8c','#2e86de','#ffb3c6','#1abc9c','#f7f3e8'];
@@ -51,7 +52,7 @@ function animBody(b,o){const B=b.bone,s=Math.sin(o.ph||0),a=o.amt||0;
   for(const k in B)B[k].rotation.set(0,0,0);B.hips.position.y=13.4;
   if(o.dead!==undefined){const d=Math.min(1,o.dead);const e=1-(1-d)*(1-d);b.mesh.rotation.z=e*PI/2;b.mesh.position.y+=e*2.4;
     B.uarmL.rotation.x=e*1.2;B.uarmR.rotation.x=-e*1.2;B.thighL.rotation.x=e*.25;B.thighR.rotation.x=-e*.25;B.head.rotation.y=e*.6;return}
-  b.mesh.rotation.z=0;
+  b.mesh.rotation.z=0;B.head.scale.setScalar(CHEAT.bighead?1.9:1);
   if(o.dance){const t=(o.t||0)*.06;B.hips.rotation.y=Math.sin(t)*.35;B.hips.position.x=Math.sin(t)*.6;B.hips.position.y=13.4-Math.abs(Math.sin(t))*1.2;
     B.torso.rotation.z=Math.sin(t*2)*.08;B.torso.rotation.x=Math.sin(t)*.12;B.head.rotation.x=-Math.sin(t)*.1;B.head.rotation.z=Math.sin(t*2)*.12;
     B.uarmR.rotation.set(-.3,0,PI*.82);B.farmR.rotation.z=.3;B.uarmL.rotation.set(.4+Math.sin(t)*.3,0,.6+Math.sin(t*2)*.5);B.farmL.rotation.z=.9;
@@ -144,6 +145,6 @@ const arrowMats={red:new THREE.MeshBasicMaterial({color:new THREE.Color(3,.2,.2)
 const arrows=[];function arrowAt(i,x,h,y,col){let m=arrows[i];if(!m){m=arrows[i]=new THREE.Mesh(arrowGeo,arrowMats.red);scene.add(m)}m.material=arrowMats[col];m.visible=true;m.position.set(x,h+Math.sin(frame*.1+i)*3,y);m.rotation.y=frame*.05}
 
 // ---------- pickups ----------
-const pickGeo={cash:new THREE.BoxGeometry(12,5,8),health:new THREE.BoxGeometry(10,10,10),armor:new THREE.CylinderGeometry(6,6,3,16),smg:new THREE.BoxGeometry(14,4,4),case:new THREE.BoxGeometry(12,9,4)};
+const pickGeo={cash:new THREE.BoxGeometry(12,5,8),health:new THREE.BoxGeometry(10,10,10),armor:new THREE.CylinderGeometry(6,6,3,16),shotgun:new THREE.BoxGeometry(16,4,4),rocket:new THREE.CylinderGeometry(3,3,14,10),smg:new THREE.BoxGeometry(14,4,4),case:new THREE.BoxGeometry(12,9,4)};
 const pickMat={cash:new THREE.MeshStandardMaterial({color:C('#35b04a'),emissive:C('#0f4a14'),roughness:.5}),health:new THREE.MeshStandardMaterial({color:C('#ff3b3b'),emissive:C('#661010')}),
-  armor:new THREE.MeshStandardMaterial({color:C('#3d8bff'),emissive:C('#0e2a66'),metalness:.6,roughness:.3}),smg:gunMat,case:new THREE.MeshStandardMaterial({color:C('#c79a3a'),metalness:.6,roughness:.35,emissive:C('#4a3410')})};
+  armor:new THREE.MeshStandardMaterial({color:C('#3d8bff'),emissive:C('#0e2a66'),metalness:.6,roughness:.3}),smg:gunMat,shotgun:new THREE.MeshStandardMaterial({color:C('#7a4a2b'),emissive:C('#3a1a08')}),rocket:new THREE.MeshStandardMaterial({color:C('#6b7a3a'),emissive:C('#2a3010')}),case:new THREE.MeshStandardMaterial({color:C('#c79a3a'),metalness:.6,roughness:.35,emissive:C('#4a3410')})};

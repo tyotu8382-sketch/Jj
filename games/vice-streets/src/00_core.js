@@ -146,11 +146,10 @@ addEventListener('mouseup',()=>mdown=false);
 GL.addEventListener('contextmenu',e=>e.preventDefault());
 let camYaw=0,camPitch=.3,lastLook=-999;
 addEventListener('mousemove',e=>{if(!running||paused)return;
-  if(locked||(lockFailed&&e.buttons)){camYaw+=e.movementX*.0026;camPitch=clamp(camPitch+e.movementY*.0018,-.1,.95);lastLook=frame}});
+  if(locked||(lockFailed&&e.buttons)){camYaw+=e.movementX*.0026*SET.sens;camPitch=clamp(camPitch+e.movementY*.0018*SET.sens*(SET.invert?-1:1),-.1,.95);lastLook=frame}});
 function lock(){try{const r=GL.requestPointerLock();if(r&&r.catch)r.catch(()=>{lockFailed=true})}catch(err){lockFailed=true}}
 document.addEventListener('pointerlockerror',()=>{lockFailed=true});
 let wasLocked=false;
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===GL;if(locked){wasLocked=true;return}
   if(wasLocked&&running&&!P.dead)pause()});
-function pause(){paused=true;subEl.textContent='PAUSED';playBtn.textContent='RESUME';contBtn.hidden=true;startEl.hidden=false;AUD.duck(true)}
 let frame=0;

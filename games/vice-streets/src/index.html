@@ -21,6 +21,22 @@ kbd{font-family:var(--body);font-size:12px;background:rgba(255,255,255,.12);bord
 #start{overflow-y:auto}
 @media (max-height:680px){#start{justify-content:flex-start;padding-top:16px;gap:10px}#start h1{font-size:clamp(44px,9vh,90px)}#start .keys{font-size:12px;gap:2px 14px;padding:8px 14px}}
 @media (max-height:440px){#start .keys,#start .note{display:none}}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;background:rgba(12,6,18,.9);backdrop-filter:blur(4px);font-family:var(--body);color:var(--fg);z-index:5}
+.mtabs{display:flex;gap:6px;padding:12px max(16px,3vw);flex-wrap:wrap;border-bottom:2px solid #ff4fa3}
+.mtabs button{font-family:var(--display);font-size:20px;letter-spacing:.05em;padding:8px 22px;min-height:44px;background:transparent;color:var(--fg);border:0;border-radius:4px;cursor:pointer}
+.mtabs button.on{background:var(--accent);color:#000}.mtabs #resume{margin-left:auto;background:#35f2ff;color:#000}
+.mtabs button:focus-visible,.mpanel button:focus-visible,.mpanel select:focus-visible,.mpanel input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mpanel{flex:1;min-height:0;padding:14px max(16px,3vw);overflow:auto}
+#tab-map{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}#mapc{width:100%;height:100%;min-height:300px;cursor:crosshair}
+#legend{display:flex;flex-direction:column;gap:6px}#legend button{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:6px;color:var(--fg);font:600 15px var(--body);text-align:left;cursor:pointer}
+#legend button:first-child{border-color:#ff3df2;background:rgba(255,61,242,.16)}#legend i{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid #000}#legend p{font-size:13px;color:var(--muted);margin:6px 2px}
+#settings{display:grid;gap:10px;max-width:620px}#settings label{display:grid;grid-template-columns:200px minmax(0,1fr) 48px;align-items:center;gap:12px;min-height:44px;font-size:16px}
+#settings select{font-size:16px;padding:8px;background:#22152b;color:var(--fg);border:1px solid #6b4b7a;border-radius:6px;grid-column:span 2}#settings input[type=range]{accent-color:#ff4fa3}
+#settings input[type=checkbox]{width:24px;height:24px;accent-color:#ff4fa3;justify-self:start}#settings output{text-align:right;font-variant-numeric:tabular-nums}
+#cheats{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}#cheats button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:10px 14px;background:#22152b;color:var(--fg);border:1px solid #6b4b7a;border-radius:6px;font:600 15px var(--body);cursor:pointer;text-align:left}
+#cheats button:hover{border-color:#ff4fa3}#cheats button b{font-size:12px;padding:2px 8px;border-radius:10px;background:#444}#cheats button.on b{background:#7dff6b;color:#000}
+#cheatmsg{min-height:24px;color:#7dff6b;font-weight:700;margin:12px 0 0}
+@media(max-width:720px){#tab-map{grid-template-columns:minmax(0,1fr)}#mapc{height:60vh}#settings label{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 40px}}
 [hidden]{display:none!important}
 #err{position:fixed;inset:auto 16px 16px;font-family:var(--body);color:var(--fg)}
 </style></head><body>
@@ -35,13 +51,20 @@ kbd{font-family:var(--body);font-size:12px;background:rgba(255,255,255,.12);bord
     <span><kbd>E</kbd></span><span>Get in / out · carjack</span>
     <span><kbd>Space</kbd></span><span>Handbrake drift (car) · shoot (foot)</span>
     <span><kbd>Shift</kbd></span><span>Sprint</span>
-    <span><kbd>Q</kbd></span><span>Switch weapon</span>
+    <span><kbd>Q</kbd> · <kbd>1</kbd>–<kbd>4</kbd></span><span>Switch weapon</span>
+    <span><kbd>N</kbd> · <kbd>C</kbd></span><span>Map · cheats &amp; settings</span>
     <span><kbd>Enter</kbd></span><span>Skip dialog / cutscene</span>
     <span><kbd>R</kbd> <kbd>H</kbd> <kbd>M</kbd> <kbd>G</kbd></span><span>Radio · horn · mute · graphics</span>
     <span><kbd>Esc</kbd></span><span>Pause</span>
   </div>
   <div class="btns"><button id="play" type="button">NEW GAME</button><button id="cont" type="button" hidden>CONTINUE</button></div>
   <p class="note">Story: 6 missions + free roam. Wanted? Lose the cops or respray at Tito's ($100).</p>
+</div>
+<div id="menu" hidden>
+  <div class="mtabs"><button type="button" data-tab="map">MAP</button><button type="button" data-tab="settings">SETTINGS</button><button type="button" data-tab="cheats">CHEATS</button><button type="button" id="resume">RESUME ▶</button></div>
+  <div class="mpanel" id="tab-map"><canvas id="mapc"></canvas><div id="legend"></div></div>
+  <div class="mpanel" id="tab-settings" hidden><div id="settings"></div></div>
+  <div class="mpanel" id="tab-cheats" hidden><div id="cheats"></div><p id="cheatmsg"></p></div>
 </div>
 <p id="err" hidden>The 3D engine didn't load. Check your internet connection and reload the page.</p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

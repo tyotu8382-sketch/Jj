@@ -40,7 +40,7 @@ const MISSIONS=[
    {o:'Steal the police cruiser from the precinct.',init(s){s.c=misCar(LOC.precinct.x-20,LOC.precinct.y-10,PI/2,null,'cop');s.c.target=1},tg:s=>[s.c],done:s=>P.car===s.c,fail:s=>s.c.wreck&&'The cruiser was destroyed.'},
    {o:'Lose them at Tito\'s Paint & Spray.',init(s){s.c=s.prev.c;setWanted(2);STORY.holdHeat=1;s.t=npcAt(LOOKS.tito,LOC.garageNPC.x,LOC.garageNPC.y,LOC.garage)},mk:()=>LOC.garage,
     done:s=>P.car===s.c&&near(LOC.garage,50),fail:s=>s.c.wreck&&'The cruiser was destroyed.',o2:s=>P.car!==s.c?'Get back in the cruiser.':null},
-   {init(s){P.heat=0;STORY.holdHeat=0;for(const c of cars)if(c.cop&&c!==P.car)c.driver=null;P.ammo[1]+=300;P.weapon=1},done:()=>1},
+   {init(s){P.heat=0;STORY.holdHeat=0;for(const c of cars)if(c.cop&&c!==P.car)c.driver=null;P.ammo[1]+=300;P.got[1]=1;P.weapon=1},done:()=>1},
    talk([['TITO','HAHA! Bold, primo. Real bold.'],['TITO','Fresh plates, fresh paint. Nobody\'s looking for you now.'],['TITO','And here — a little something from my private collection.'],['NICO','An SMG? Tito…'],['TITO','Press Q to switch. Don\'t say I never gave you nothing.']],camAt(LOC.garageNPC.x,LOC.garageNPC.y,-60,50))]},
  {title:'RUSH DELIVERY',reward:1200,steps:[
    phone('MARISOL',[['MARISOL','There\'s a man at the docks — Eddie. He has papers proving Kane forged the deeds on our whole street.'],['MARISOL','He won\'t wait long. Go!']]),
@@ -73,6 +73,7 @@ const STORY={idx:0,steps:null,si:0,ents:[],holdHeat:0,failT:0,nextT:0,job:null,
     this.steps=M.steps.map(st=>({...st,s:{}}));this.si=-1;if(!M.silent)banner(M.title,i>0?'MISSION '+i:'',  '#ffd21f',260);this.adv()},
   adv(){const prev=this.steps[this.si];this.si++;const st=this.steps[this.si];if(!st)return this.pass();st.s.prev=prev?prev.s:{};st.t0=frame;if(st.init)st.init(st.s);if(st.time)st.deadline=frame+st.time*60},
   pass(){const M=MISSIONS[this.idx];if(M.reward){P.money+=M.reward;banner('MISSION PASSED',`+$${M.reward}`,'#ffd21f',300);AUD.jingle()}
+    if(this.idx===4){P.ammo[2]+=24;P.got[2]=1;msg('Eddie left you a SHOTGUN — press 3','#ffd21f')}if(this.idx===6){P.ammo[3]+=10;P.got[3]=1;msg('Kane\'s ROCKET LAUNCHER is yours — press 4','#ffd21f')}
     this.steps=null;this.cleanup(true);save(this.idx+1);this.idx++;
     if(this.idx>=MISSIONS.length){banner('THE END','Vice is yours. Drop-off jobs are now open.','#ff7fb6',420);this.nextT=300}else this.nextT=this.idx===1?60:420},
   fail(reason){if(!this.steps)return;banner('MISSION FAILED',reason,'#ff4d4d',260);AUD.blip(130,.6);this.steps=null;CUT=null;DLG.q=[];DLG.cur=null;DLG.done=null;STORY.holdHeat=0;this.cleanup();this.failT=P.dead?-1:280},
@@ -97,5 +98,5 @@ const STORY={idx:0,steps:null,si:0,ents:[],holdHeat:0,failT:0,nextT:0,job:null,
   onDeath(){if(this.steps)this.fail('You were wasted.')},
   onRespawn(){if(this.failT===-1)this.failT=120},
   onPickup(k){AUD.jingle()}};
-function save(i){try{localStorage.setItem('viceStreets',JSON.stringify({m:i,money:P.money,smg:P.ammo[1]}))}catch(e){}}
+function save(i){try{localStorage.setItem('viceStreets',JSON.stringify({m:i,money:P.money,smg:P.ammo[1],ammo:P.ammo.slice(1),got:P.got}))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem('viceStreets'))}catch(e){return null}}
