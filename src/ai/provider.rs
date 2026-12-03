@@ -121,6 +121,8 @@ pub struct Config {
     pub provider: Provider,
     pub key: String,
     pub model: String,
+    /// The effort level to ask for; "" leaves the model's default.
+    pub effort: String,
     /// A line about the window (place, mode, platform).
     pub context: String,
 }
@@ -129,7 +131,9 @@ pub struct Config {
 pub enum Event {
     Text(String),
     ToolStart { name: String, args: String },
-    ToolDone { ok: bool, result: String },
+    /// `image`: the picture a tool returned (a screenshot), decoded here so
+    /// the UI thread only uploads it.
+    ToolDone { ok: bool, result: String, image: Option<egui::ColorImage> },
     Error(String),
     /// The turn ended; the conversation to keep.
     Done { history: History, stopped: bool },
@@ -219,7 +223,7 @@ fn run(cfg: &Config, history: &mut History, text: String, jobs: &Sender<Job>, st
             } else {
                 send(Event::ToolStart { name: call.name.clone(), args: short_args(&call.input) });
                 let r = run_tool(jobs, call);
-                send(Event::ToolDone { ok: !r.is_error, result: clip(&r.summary(), 300) });
+                send(Event::ToolDone { ok: !r.is_error, result: clip(&r.summary(), 300), image: tool_image(&r) });
                 r
             };
             results.push(r);
@@ -297,7 +301,8 @@ fn post(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)], body: &J) -> R
 
 // ---- Claude (Anthropic Messages API)
 
-fn claude_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], h: &mut History) -> Result<Reply, String> {
+/// The Messages API request body.
+fn claude_body(cfg: &Config, system: &str, tools: &[J], h: &History) -> J {
     let mut body = json!({
         "model": cfg.model,
         "max_tokens": 16000,
@@ -305,9 +310,19 @@ fn claude_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], 
         "tools": tools,
         "messages": h.messages,
     });
-    let mut headers = vec![("x-api-key", cfg.key.as_str()), ("anthropic-version", ANTHROPIC_VERSION)];
     if has_fallback(&cfg.model) {
         body["fallbacks"] = json!("default");
+    }
+    if !cfg.effort.is_empty() {
+        body["output_config"] = json!({ "effort": cfg.effort });
+    }
+    body
+}
+
+fn claude_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], h: &mut History) -> Result<Reply, String> {
+    let body = claude_body(cfg, system, tools, h);
+    let mut headers = vec![("x-api-key", cfg.key.as_str()), ("anthropic-version", ANTHROPIC_VERSION)];
+    if has_fallback(&cfg.model) {
         headers.push(("anthropic-beta", ANTHROPIC_BETA));
     }
     let v = post(agent, &url("RUSTUDIO_AI_ANTHROPIC_URL", ANTHROPIC_URL), &headers, &body)?;
@@ -377,10 +392,19 @@ fn claude_results(h: &mut History, calls: &[Call], results: Vec<ToolResult>) {
 
 // ---- ChatGPT (OpenAI Chat Completions API)
 
-fn openai_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], h: &mut History) -> Result<Reply, String> {
+/// The Chat Completions request body.
+fn openai_body(cfg: &Config, system: &str, tools: &[J], h: &History) -> J {
     let mut messages = vec![json!({ "role": "system", "content": system })];
     messages.extend(h.messages.iter().cloned());
-    let body = json!({ "model": cfg.model, "messages": messages, "tools": tools });
+    let mut body = json!({ "model": cfg.model, "messages": messages, "tools": tools });
+    if !cfg.effort.is_empty() {
+        body["reasoning_effort"] = json!(cfg.effort);
+    }
+    body
+}
+
+fn openai_request(agent: &ureq::Agent, cfg: &Config, system: &str, tools: &[J], h: &mut History) -> Result<Reply, String> {
+    let body = openai_body(cfg, system, tools, h);
     let auth = format!("Bearer {}", cfg.key);
     let v = post(agent, &url("RUSTUDIO_AI_OPENAI_URL", OPENAI_URL), &[("authorization", &auth)], &body)?;
     let choice = &v["choices"][0];
@@ -443,6 +467,16 @@ fn openai_results(h: &mut History, calls: &[Call], results: Vec<ToolResult>) {
 }
 
 // ---- helpers
+
+/// The first image in a tool result, decoded for the chat (None when there
+/// is none or it doesn't decode).
+fn tool_image(r: &ToolResult) -> Option<egui::ColorImage> {
+    let item = r.content.iter().find(|i| i["type"] == "image")?;
+    let bytes = crate::mcp::unbase64(item["data"].as_str()?)?;
+    let img = image::load_from_memory(&bytes).ok()?.to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    Some(egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw()))
+}
 
 fn clip(s: &str, max: usize) -> String {
     if s.len() <= max {
@@ -529,6 +563,40 @@ mod tests {
         assert!(h.messages[1]["content"].as_str().unwrap().starts_with("ERROR"));
         assert_eq!(h.messages[2]["role"], "user");
         assert!(h.messages[2]["content"][1]["image_url"]["url"].as_str().unwrap().starts_with("data:image/png;base64,"));
+    }
+
+    fn cfg(provider: Provider, model: &str, effort: &str) -> Config {
+        Config { provider, key: "k".into(), model: model.into(), effort: effort.into(), context: String::new() }
+    }
+
+    #[test]
+    fn effort_goes_where_each_api_reads_it_and_only_when_set() {
+        let h = History::default();
+        let b = claude_body(&cfg(Provider::Claude, "claude-opus-5-5", "high"), "s", &[], &h);
+        assert_eq!(b["output_config"]["effort"], "high");
+        assert!(b.get("reasoning_effort").is_none());
+        let b = claude_body(&cfg(Provider::Claude, "claude-opus-5-5", ""), "s", &[], &h);
+        assert!(b.get("output_config").is_none());
+
+        let b = openai_body(&cfg(Provider::OpenAi, "gpt-5", "low"), "s", &[], &h);
+        assert_eq!(b["reasoning_effort"], "low");
+        assert!(b.get("output_config").is_none());
+        let b = openai_body(&cfg(Provider::OpenAi, "gpt-5", ""), "s", &[], &h);
+        assert!(b.get("reasoning_effort").is_none());
+    }
+
+    #[test]
+    fn a_screenshot_result_decodes_to_an_image() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(3, 2, image::Rgba([255, 0, 0, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let data = crate::mcp::server::ToolResult {
+            content: vec![json!({ "type": "text", "text": "3x2" }), json!({ "type": "image", "data": crate::mcp::base64(png.get_ref()), "mimeType": "image/png" })],
+            is_error: false,
+        };
+        let img = tool_image(&data).expect("decodes");
+        assert_eq!(img.size, [3, 2]);
+        assert_eq!(img.pixels[0], egui::Color32::from_rgb(255, 0, 0));
+        assert!(tool_image(&ToolResult::error("no picture")).is_none());
     }
 
     #[test]

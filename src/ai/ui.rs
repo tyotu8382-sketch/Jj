@@ -1,16 +1,19 @@
 //! The AI Assistant's top-bar button and chat window.
 //!
 //! The window: a header with the Claude / ChatGPT switch, the settings
-//! (key, model) behind the gear, the chat (the person's messages on the
-//! right, the assistant's on the left, each tool call as a small chip that
-//! turns green or red), suggestions when the chat is empty, and the input
-//! row with Send / Stop. Sized for a phone as well as a desktop.
+//! (key, model, effort) behind the gear, the chat (the person's messages
+//! in bubbles on the right, the assistant's replies as plain text across
+//! the panel like chat apps set them, with markdown, code blocks and Copy;
+//! each run of tool calls as a card whose rows turn green or red, and the
+//! screenshots tools take shown as pictures), suggestions when the chat is
+//! empty (with Undo after New chat), and the input row with Send / Stop.
+//! Sized for a phone as well as a desktop.
 
 use egui::{Align, Color32, CornerRadius, FontId, Layout, Margin, RichText, Sense, Stroke, StrokeKind, Vec2};
 use rustudio_engine::{theme, ti};
 
 use super::provider::Provider;
-use super::settings::{CLAUDE_MODELS, OPENAI_MODELS};
+use super::settings::{CLAUDE_EFFORTS, CLAUDE_MODELS, OPENAI_EFFORTS, OPENAI_MODELS};
 use super::Line;
 use crate::app::Editor;
 
@@ -18,7 +21,6 @@ const CLAUDE: Color32 = Color32::from_rgb(217, 119, 87);
 const OPENAI: Color32 = Color32::from_rgb(16, 163, 127);
 const VIOLET: Color32 = Color32::from_rgb(139, 92, 246);
 const GOOD: Color32 = Color32::from_rgb(72, 199, 116);
-const BUBBLE_AI: Color32 = Color32::from_rgb(36, 38, 46);
 const CARD: Color32 = Color32::from_rgb(30, 32, 39);
 
 const SUGGESTIONS: &[&str] = &[
@@ -263,6 +265,32 @@ impl Editor {
                 ui.label(RichText::new("or type a model name:").small().color(theme::TEXT_DIM));
                 changed |= ui.add(egui::TextEdit::singleline(self.ai.settings.model_mut(prov)).desired_width(ui.available_width()).font(egui::TextStyle::Small)).changed();
             });
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label(ti::text("brain", 14.0).color(brand(prov)));
+                ui.label(RichText::new("Effort").strong());
+                ui.label(RichText::new("how hard it thinks").small().color(theme::TEXT_DIM));
+            });
+            let efforts = match prov {
+                Provider::Claude => CLAUDE_EFFORTS,
+                Provider::OpenAi => OPENAI_EFFORTS,
+            };
+            let effort = self.ai.settings.effort(prov).to_string();
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                for (id, label) in efforts {
+                    let short = label.split(" (").next().unwrap_or(label);
+                    let on = effort == *id;
+                    let b = egui::Button::new(RichText::new(short).size(12.0).color(if on { Color32::WHITE } else { theme::TEXT_DIM }))
+                        .fill(if on { brand(prov).gamma_multiply(0.55) } else { theme::PANEL_DARK })
+                        .corner_radius(8)
+                        .min_size(Vec2::new(0.0, 26.0));
+                    if ui.add(b).on_hover_text(*label).clicked() && !on {
+                        *self.ai.settings.effort_mut(prov) = id.to_string();
+                        changed = true;
+                    }
+                }
+            });
             ui.add_space(6.0);
             let (site, url) = match prov {
                 Provider::Claude => ("console.anthropic.com", "https://console.anthropic.com/settings/keys"),
@@ -281,7 +309,9 @@ impl Editor {
             }
             ui.add_space(4.0);
             let ready = !self.ai.settings.key(prov).trim().is_empty();
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // One row high (a bare right-to-left layout would take all the
+            // height left and push the chat out of the window).
+            ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 32.0), Layout::right_to_left(Align::Center), |ui| {
                 let label = if ready { "Done" } else { "Close" };
                 if ui.add(egui::Button::new(RichText::new(label).strong().color(Color32::WHITE)).fill(if ready { brand(prov) } else { theme::PANEL_ALT }).corner_radius(8).min_size(Vec2::new(80.0, 30.0))).clicked() {
                     self.ai.show_settings = false;
@@ -306,9 +336,15 @@ impl Editor {
             .show(ui, |ui| {
                 ui.add_space(6.0);
                 if self.ai.lines.is_empty() {
-                    send = self.ai_empty_state(ui);
+                    if self.ai.cleared.is_some() && undo_bar(ui) {
+                        self.ai.undo_new_chat();
+                    }
+                    if self.ai.lines.is_empty() {
+                        send = self.ai_empty_state(ui);
+                    }
                 }
                 let max_bubble = (ui.available_width() * 0.86).max(160.0);
+                let busy = self.ai.busy();
                 let mut i = 0;
                 while i < self.ai.lines.len() {
                     // Consecutive tool calls share one card.
@@ -322,7 +358,15 @@ impl Editor {
                     }
                     match &self.ai.lines[i] {
                         Line::User(t) => user_bubble(ui, t, max_bubble),
-                        Line::Assistant(t) => ai_bubble(ui, t, max_bubble),
+                        Line::Assistant(t) => {
+                            // Copy sits under the reply that ends a turn.
+                            let ends_turn = match self.ai.lines.get(i + 1) {
+                                None => !busy,
+                                Some(next) => matches!(next, Line::User(_)),
+                            };
+                            ai_reply(ui, t, ends_turn, i);
+                        }
+                        Line::Shot(tex) => shot(ui, tex),
                         Line::Error(t) => note(ui, "alert-triangle", t, theme::ERROR),
                         Line::Note(t) => note(ui, "circle-dot", t, theme::TEXT_DIM),
                         Line::Tool { .. } => {}
@@ -439,66 +483,191 @@ fn user_bubble(ui: &mut egui::Ui, text: &str, max: f32) {
     ui.add_space(8.0);
 }
 
-fn ai_bubble(ui: &mut egui::Ui, text: &str, max: f32) {
+/// The assistant's reply the way chat apps set it: plain text across the
+/// panel (no bubble), with a Copy button under the reply that ends a turn.
+fn ai_reply(ui: &mut egui::Ui, text: &str, actions: bool, idx: usize) {
     ui.horizontal(|ui| {
-        ui.add_space(10.0);
-        egui::Frame::new()
-            .fill(BUBBLE_AI)
-            .corner_radius(CornerRadius { nw: 14, ne: 14, sw: 4, se: 14 })
-            .inner_margin(Margin::symmetric(12, 8))
-            .stroke(Stroke::new(1.0, theme::DIVIDER))
-            .show(ui, |ui| {
-                ui.set_max_width(max);
-                ui.vertical(|ui| rich_text(ui, text));
-            });
+        ui.add_space(14.0);
+        ui.vertical(|ui| {
+            ui.set_max_width(ui.available_width() - 14.0);
+            rich_text(ui, text);
+            if actions {
+                ui.add_space(2.0);
+                copy_button(ui, text, ("ai.copy", idx));
+            }
+        });
     });
-    ui.add_space(8.0);
+    ui.add_space(10.0);
 }
 
-/// Text with ``` code blocks set apart and **bold** spans, enough for chat.
-fn rich_text(ui: &mut egui::Ui, text: &str) {
-    ui.spacing_mut().item_spacing.y = 4.0;
-    let mut in_code = false;
-    let mut code = String::new();
-    for line in text.lines() {
-        if line.trim_start().starts_with("```") {
-            if in_code {
-                egui::Frame::new().fill(theme::PANEL_DARK).corner_radius(6).inner_margin(Margin::same(8)).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.add(egui::Label::new(RichText::new(code.trim_end()).monospace().size(11.5).color(theme::TEXT)).wrap());
+/// A small Copy button that says "Copied" for a moment after a tap.
+fn copy_button(ui: &mut egui::Ui, text: &str, id: impl std::hash::Hash + std::fmt::Debug) {
+    let id = egui::Id::new(id);
+    let now = ui.input(|i| i.time);
+    let copied = ui.ctx().data(|d| d.get_temp::<f64>(id)).is_some_and(|t| now - t < 1.5);
+    let (icon, label) = if copied { ("check", "Copied") } else { ("copy", "Copy") };
+    if icon_text_button(ui, icon, label, 11.5, false).on_hover_text("Copy to the clipboard").clicked() {
+        ui.ctx().copy_text(text.to_string());
+        ui.ctx().data_mut(|d| d.insert_temp(id, now));
+    }
+    if copied {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+    }
+}
+
+/// An icon and a word as one button; `framed` gives it a background.
+fn icon_text_button(ui: &mut egui::Ui, icon: &str, label: &str, size: f32, framed: bool) -> egui::Response {
+    let g = ui.painter().layout_no_wrap(label.into(), FontId::proportional(size), theme::TEXT);
+    let pad = if framed { 8.0 } else { 2.0 };
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(pad * 2.0 + size + 5.0 + g.size().x, size + 12.0), Sense::click());
+    let col = if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
+    if framed || resp.hovered() {
+        ui.painter().rect_filled(r, 7.0, if framed && resp.hovered() { theme::HOVER_BG } else if framed { theme::PANEL_ALT } else { theme::HOVER_BG });
+    }
+    let ic = egui::Rect::from_center_size(egui::pos2(r.min.x + pad + size / 2.0, r.center().y), Vec2::splat(size));
+    ti::paint(ui.painter(), ic, icon, col);
+    ui.painter().galley_with_override_text_color(egui::pos2(ic.max.x + 5.0, r.center().y - g.size().y / 2.0), g, col);
+    resp
+}
+
+/// A screenshot a tool took, across the panel.
+fn shot(ui: &mut egui::Ui, tex: &egui::TextureHandle) {
+    ui.horizontal(|ui| {
+        ui.add_space(14.0);
+        let w = (ui.available_width() - 14.0).max(80.0);
+        let size = tex.size_vec2();
+        let scale = (w / size.x).min(1.0);
+        ui.add(egui::Image::new(tex).fit_to_exact_size(size * scale).corner_radius(10)).on_hover_text("Screenshot the assistant took");
+    });
+    ui.add_space(10.0);
+}
+
+/// "Chat cleared · Undo" after New chat; true when Undo was tapped.
+fn undo_bar(ui: &mut egui::Ui) -> bool {
+    let mut undo = false;
+    ui.horizontal(|ui| {
+        ui.add_space(10.0);
+        egui::Frame::new().fill(CARD).corner_radius(10).inner_margin(Margin::symmetric(12, 6)).stroke(Stroke::new(1.0, theme::DIVIDER)).show(ui, |ui| {
+            ui.set_width(ui.available_width() - 10.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Chat cleared").size(12.5).color(theme::TEXT_DIM));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    undo = icon_text_button(ui, "arrow-back-up", "Undo", 12.5, true).clicked();
                 });
-                code.clear();
+            });
+        });
+    });
+    ui.add_space(4.0);
+    undo
+}
+
+/// The chat's markdown: ``` code blocks (with Copy), # headings, - and 1.
+/// lists, **bold** and `code` spans. Enough for chat, not all of markdown.
+fn rich_text(ui: &mut egui::Ui, text: &str) {
+    ui.spacing_mut().item_spacing.y = 5.0;
+    let mut code: Option<(String, String)> = None; // (language, text)
+    let mut blocks = 0;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("```") {
+            match code.take() {
+                Some((lang, body)) => {
+                    code_block(ui, &lang, &body, blocks);
+                    blocks += 1;
+                }
+                None => code = Some((rest.trim().to_string(), String::new())),
             }
-            in_code = !in_code;
             continue;
         }
-        if in_code {
-            code.push_str(line);
-            code.push('\n');
+        if let Some((_, body)) = &mut code {
+            body.push_str(line);
+            body.push('\n');
             continue;
         }
-        let (bullet, body) = match line.trim_start().strip_prefix("- ").or_else(|| line.trim_start().strip_prefix("* ")) {
-            Some(b) => (true, b),
-            None => (false, line),
-        };
+        if trimmed.is_empty() {
+            ui.add_space(2.0);
+            continue;
+        }
+        let (prefix, body, size, bold) = block_kind(trimmed);
         let mut job = egui::text::LayoutJob::default();
-        let fmt = |bold: bool| egui::TextFormat {
-            font_id: FontId::proportional(13.5),
-            color: if bold { Color32::WHITE } else { theme::TEXT },
-            ..Default::default()
-        };
-        if bullet {
-            job.append("•  ", 4.0, fmt(true));
+        if !prefix.is_empty() {
+            job.append(&prefix, 4.0, span(size, true, false));
         }
-        for (i, part) in body.split("**").enumerate() {
-            job.append(part, 0.0, fmt(i % 2 == 1));
-        }
+        inline_spans(&mut job, body, size, bold);
         job.wrap.max_width = ui.available_width();
+        if size > 14.0 {
+            ui.add_space(3.0);
+        }
         ui.add(egui::Label::new(job).wrap());
     }
-    if in_code && !code.is_empty() {
-        ui.add(egui::Label::new(RichText::new(code.trim_end()).monospace().size(11.5)).wrap());
+    // A block the model didn't close still shows.
+    if let Some((lang, body)) = code {
+        if !body.is_empty() {
+            code_block(ui, &lang, &body, blocks);
+        }
     }
+}
+
+/// What a markdown line starts with: (prefix to draw, rest, size, bold).
+fn block_kind(line: &str) -> (String, &str, f32, bool) {
+    for (mark, size) in [("### ", 14.5), ("## ", 15.5), ("# ", 17.0)] {
+        if let Some(rest) = line.strip_prefix(mark) {
+            return (String::new(), rest, size, true);
+        }
+    }
+    if let Some(rest) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+        return ("•  ".into(), rest, 13.5, false);
+    }
+    // "1. ", "12) "
+    let digits = line.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digits > 0 && digits < 4 {
+        let after = &line[digits..];
+        if let Some(rest) = after.strip_prefix(". ").or_else(|| after.strip_prefix(") ")) {
+            return (format!("{}.  ", &line[..digits]), rest, 13.5, false);
+        }
+    }
+    (String::new(), line, 13.5, false)
+}
+
+fn span(size: f32, bold: bool, code: bool) -> egui::TextFormat {
+    egui::TextFormat {
+        font_id: if code { FontId::monospace(size - 1.5) } else { FontId::proportional(size) },
+        color: if bold { Color32::WHITE } else if code { Color32::from_rgb(235, 200, 160) } else { theme::TEXT },
+        background: if code { theme::PANEL_DARK } else { Color32::TRANSPARENT },
+        ..Default::default()
+    }
+}
+
+/// Appends `text` with its **bold** and `code` spans styled.
+fn inline_spans(job: &mut egui::text::LayoutJob, text: &str, size: f32, bold: bool) {
+    for (i, part) in text.split('`').enumerate() {
+        if i % 2 == 1 {
+            job.append(part, 0.0, span(size, false, true));
+            continue;
+        }
+        for (k, piece) in part.split("**").enumerate() {
+            if !piece.is_empty() {
+                job.append(piece, 0.0, span(size, bold || k % 2 == 1, false));
+            }
+        }
+    }
+}
+
+/// A code block with its language and a Copy button on top.
+fn code_block(ui: &mut egui::Ui, lang: &str, body: &str, n: usize) {
+    let body = body.trim_end();
+    egui::Frame::new().fill(theme::PANEL_DARK).corner_radius(8).stroke(Stroke::new(1.0, theme::DIVIDER)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::Frame::new().inner_margin(Margin { left: 10, right: 4, top: 2, bottom: 0 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(if lang.is_empty() { "code" } else { lang }).size(11.0).color(theme::TEXT_DIM));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| copy_button(ui, body, ("ai.code", n, body.len())));
+            });
+        });
+        egui::Frame::new().inner_margin(Margin { left: 10, right: 10, top: 0, bottom: 8 }).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(body).monospace().size(11.5).color(theme::TEXT)).wrap());
+        });
+    });
 }
 
 /// A run of tool calls: one row each with a status dot.
@@ -571,4 +740,21 @@ fn thinking(ui: &mut egui::Ui, secs: u64, col: Color32) {
         ui.ctx().request_repaint();
     });
     ui.add_space(6.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::block_kind;
+
+    #[test]
+    fn markdown_lines_are_told_apart() {
+        assert_eq!(block_kind("# Title"), (String::new(), "Title", 17.0, true));
+        assert_eq!(block_kind("### Small"), (String::new(), "Small", 14.5, true));
+        assert_eq!(block_kind("- item"), ("•  ".into(), "item", 13.5, false));
+        assert_eq!(block_kind("2. second"), ("2.  ".into(), "second", 13.5, false));
+        assert_eq!(block_kind("10) tenth"), ("10.  ".into(), "tenth", 13.5, false));
+        // A number that isn't a list stays text.
+        assert_eq!(block_kind("2026 was fun"), (String::new(), "2026 was fun", 13.5, false));
+        assert_eq!(block_kind("#hashtag"), (String::new(), "#hashtag", 13.5, false));
+    }
 }

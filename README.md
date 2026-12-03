@@ -48,8 +48,11 @@ screen, where Studio has never run.
   Claude or ChatGPT that builds in the open place with those same tools,
   no computer needed (made for the phone). Paste an API key from
   console.anthropic.com or platform.openai.com (pay-as-you-go API credit,
-  kept on the device), pick a model, and describe what to make.
-  `src/ai/`; `tests/ai_mock.py` stands in for both APIs offline.
+  kept on the device), pick a model and how hard it thinks (effort), and
+  describe what to make. Replies read like a chat app's: markdown, code
+  blocks with Copy, and the screenshots it takes shown in the chat; New
+  chat can be undone. `src/ai/`; `tests/ai_mock.py` stands in for both
+  APIs offline.
 - **Profiler:** a MicroProfiler window (Ctrl+F6) and command-line captures
   ([docs/PROFILING.md](docs/PROFILING.md)).
 

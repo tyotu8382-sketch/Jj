@@ -55,6 +55,35 @@ pub fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// Decodes [`base64`]'s output (padding optional); None on a bad character.
+pub fn unbase64(text: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let bytes = text.trim_end_matches('=').as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
+    for c in bytes.chunks(4) {
+        let mut n = 0u32;
+        for (i, b) in c.iter().enumerate() {
+            n |= val(*b)? << (18 - 6 * i);
+        }
+        match c.len() {
+            4 => out.extend_from_slice(&[(n >> 16) as u8, (n >> 8) as u8, n as u8]),
+            3 => out.extend_from_slice(&[(n >> 16) as u8, (n >> 8) as u8]),
+            2 => out.push((n >> 16) as u8),
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
 fn class_exists(class: &str) -> bool {
     rustudio_core::doc::db().classes.contains_key(class)
 }
@@ -1680,6 +1709,16 @@ mod tests {
         assert_eq!(super::base64(b"fo"), "Zm8=");
         assert_eq!(super::base64(b"foo"), "Zm9v");
         assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn unbase64_reverses_base64() {
+        for s in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar", &[0, 255, 128, 7, 64]] {
+            assert_eq!(super::unbase64(&super::base64(s)).as_deref(), Some(s));
+        }
+        assert_eq!(super::unbase64("Zm9vYmFy").as_deref(), Some(&b"foobar"[..]));
+        assert_eq!(super::unbase64("Zm9v!mFy"), None);
+        assert_eq!(super::unbase64("Z"), None);
     }
 
     #[test]

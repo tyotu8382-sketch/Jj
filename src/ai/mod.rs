@@ -29,7 +29,7 @@ use provider::{Event, History, Provider};
 use settings::AiSettings;
 
 /// One line of the chat as the panel shows it.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Line {
     User(String),
     Assistant(String),
@@ -39,6 +39,16 @@ pub enum Line {
     Error(String),
     /// A quiet note (stopped, new chat).
     Note(String),
+    /// A picture a tool returned (a screenshot), ready to draw.
+    Shot(egui::TextureHandle),
+}
+
+/// A chat taken away by New chat, kept so Undo can bring it back (until the
+/// next message is sent).
+pub struct Cleared {
+    pub lines: Vec<Line>,
+    pub history: History,
+    pub provider: Option<Provider>,
 }
 
 /// A turn running on the background thread.
@@ -68,6 +78,10 @@ pub struct Ai {
     pub scroll_down: bool,
     /// A message to send once the editor is up (RUSTUDIO_AI_SEND).
     auto_send: Option<String>,
+    /// The chat New chat cleared, for Undo.
+    pub cleared: Option<Cleared>,
+    /// Screenshots so far (texture names stay unique).
+    shots: u64,
 }
 
 impl Ai {
@@ -110,12 +124,29 @@ impl Ai {
         }
     }
 
+    /// Starts afresh; the old chat stays for [`Ai::undo_new_chat`].
     pub fn new_chat(&mut self) {
         self.stop();
         self.running = None;
-        self.lines.clear();
-        self.history = History::default();
-        self.history_provider = None;
+        let lines = std::mem::take(&mut self.lines);
+        let history = std::mem::take(&mut self.history);
+        let provider = self.history_provider.take();
+        if !lines.is_empty() {
+            self.cleared = Some(Cleared { lines, history, provider });
+        }
+    }
+
+    /// Brings back the chat New chat cleared (when nothing was sent since).
+    pub fn undo_new_chat(&mut self) {
+        if self.busy() || !self.lines.is_empty() {
+            return;
+        }
+        if let Some(c) = self.cleared.take() {
+            self.lines = c.lines;
+            self.history = c.history;
+            self.history_provider = c.provider;
+            self.scroll_down = true;
+        }
     }
 }
 
@@ -139,12 +170,14 @@ impl crate::app::Editor {
             self.ai.lines.push(Line::Note(format!("Switched to {}: new conversation.", provider.label())));
         }
         self.ai.history_provider = Some(provider);
+        self.ai.cleared = None;
         self.ai.lines.push(Line::User(text.clone()));
         self.ai.scroll_down = true;
         let cfg = provider::Config {
             provider,
             key,
             model: self.ai.settings.model(provider).to_string(),
+            effort: self.ai.settings.effort(provider).to_string(),
             context: self.ai_context(),
         };
         let history = std::mem::take(&mut self.ai.history);
@@ -182,10 +215,15 @@ impl crate::app::Editor {
             match e {
                 Event::Text(t) => self.ai.lines.push(Line::Assistant(t)),
                 Event::ToolStart { name, args } => self.ai.lines.push(Line::Tool { name, args, ok: None, result: String::new() }),
-                Event::ToolDone { ok, result } => {
+                Event::ToolDone { ok, result, image } => {
                     if let Some(Line::Tool { ok: o, result: r, .. }) = self.ai.lines.iter_mut().rev().find(|l| matches!(l, Line::Tool { ok: None, .. })) {
                         *o = Some(ok);
                         *r = result;
+                    }
+                    if let Some(img) = image {
+                        self.ai.shots += 1;
+                        let tex = ctx.load_texture(format!("ai-shot-{}", self.ai.shots), img, egui::TextureOptions::LINEAR);
+                        self.ai.lines.push(Line::Shot(tex));
                     }
                 }
                 Event::Error(e) => self.ai.lines.push(Line::Error(e)),

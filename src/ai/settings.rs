@@ -22,14 +22,37 @@ pub const OPENAI_MODELS: &[(&str, &str)] = &[
     ("gpt-5-mini", "GPT-5 mini (cheaper)"),
 ];
 
+/// Claude's effort levels (`output_config.effort`, Claude API docs); ""
+/// sends none, so the model's own default applies (medium on Opus 5.5).
+pub const CLAUDE_EFFORTS: &[(&str, &str)] = &[
+    ("", "Auto"),
+    ("low", "Low (quickest)"),
+    ("medium", "Medium"),
+    ("high", "High"),
+    ("xhigh", "Extra high"),
+    ("max", "Max (slowest, most careful)"),
+];
+
+/// ChatGPT's reasoning effort (`reasoning_effort`, reasoning models such
+/// as GPT-5); "" sends none.
+pub const OPENAI_EFFORTS: &[(&str, &str)] = &[
+    ("", "Auto"),
+    ("minimal", "Minimal (quickest)"),
+    ("low", "Low"),
+    ("medium", "Medium"),
+    ("high", "High (slowest, most careful)"),
+];
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiSettings {
     pub provider: Provider,
     pub claude_key: String,
     pub claude_model: String,
+    pub claude_effort: String,
     pub openai_key: String,
     pub openai_model: String,
+    pub openai_effort: String,
 }
 
 impl Default for AiSettings {
@@ -38,8 +61,10 @@ impl Default for AiSettings {
             provider: Provider::Claude,
             claude_key: String::new(),
             claude_model: CLAUDE_MODELS[0].0.into(),
+            claude_effort: String::new(),
             openai_key: String::new(),
             openai_model: OPENAI_MODELS[0].0.into(),
+            openai_effort: String::new(),
         }
     }
 }
@@ -88,6 +113,21 @@ impl AiSettings {
         match p {
             Provider::Claude => &mut self.claude_model,
             Provider::OpenAi => &mut self.openai_model,
+        }
+    }
+
+    /// The effort to send ("" for the model's default).
+    pub fn effort(&self, p: Provider) -> &str {
+        match p {
+            Provider::Claude => self.claude_effort.trim(),
+            Provider::OpenAi => self.openai_effort.trim(),
+        }
+    }
+
+    pub fn effort_mut(&mut self, p: Provider) -> &mut String {
+        match p {
+            Provider::Claude => &mut self.claude_effort,
+            Provider::OpenAi => &mut self.openai_effort,
         }
     }
 

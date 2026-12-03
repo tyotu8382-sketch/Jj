@@ -32,6 +32,10 @@ pub mod tools;
 pub mod tree;
 pub mod ui;
 
+pub(crate) use exec::unbase64;
+#[cfg(test)]
+pub(crate) use exec::base64;
+
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
