@@ -2,7 +2,7 @@
 P.body=makeBody(LOOKS.player);setGun(P.body,'pistol');
 const wreckMats=[wreckMat,wreckMat,wreckMat,wreckMat,wreckMat,wreckMat];
 const _cam=new THREE.Vector3(),_look=new THREE.Vector3(),camLook=new THREE.Vector3(P.x,20,P.y);
-function placeBody(b,x,y,a){b.mesh.position.set(x,groundY(x,y),y);b.mesh.rotation.set(0,-a,0)}
+function placeBody(b,x,y,a,h=0){b.mesh.position.set(x,groundY(x,y)+h,y);b.mesh.rotation.set(0,-a,0)}
 function sync(){
   const cx=camera.position.x,cz=camera.position.z;
   for(const c of cars){const m=c.mesh||getCarMesh(c),u=m.userData,K=KINDS[c.kind];
@@ -19,8 +19,8 @@ function sync(){
     if(c.drv)animBody(c.drv,{sit:1,look:Math.sin(frame*.01+c.id)*.3})}
   for(const p of peds){const d=Math.hypot(p.x-cx,p.y-cz);
     if(d<1000&&!p.body){p.body=makeBody(p.look);if(p.armed)setGun(p.body,p.role==='boss'?'smg':'pistol')}else if(d>1100&&p.body){freeBody(p.body);p.body=null}
-    if(!p.body)continue;placeBody(p.body,p.x,p.y,p.a);
-    animBody(p.body,p.dead?{dead:p.deadT}:{ph:p.step,amt:p.spd,t:frame+p.id*9,aim:p.aiming,hands:p.flee>0&&p.role==='civ'&&p.spd>1,talk:p.role==='npc'&&DLG.cur&&DLG.cur.who===p.name})}
+    if(!p.body)continue;placeBody(p.body,p.x,p.y,p.a,p.h);
+    animBody(p.body,p.dead?{dead:p.deadT}:p.dance?{dance:1,t:frame+p.id*40,spin:p.twirl>0}:p.seated?{sit:1,look:Math.sin(frame*.01+p.id)*.5}:{ph:p.step,amt:p.spd,t:frame+p.id*9,aim:p.aiming,hands:p.flee>0&&p.role==='civ'&&p.spd>1,talk:p.role==='npc'&&DLG.cur&&DLG.cur.who===p.name})}
   // player
   const pb=P.body;
   if(P.car&&P.car.mesh){if(pb.mesh.parent!==P.car.mesh){P.car.mesh.add(pb.mesh);pb.mesh.position.set(...KINDS[P.car.kind].seat);pb.mesh.rotation.set(0,0,0);pb.mesh.scale.setScalar(.78)}
@@ -33,17 +33,17 @@ function sync(){
   for(const o of scene.children.filter(o=>o.isMesh&&o.geometry.type==='CylinderGeometry'&&o.geometry.parameters.height===16&&!barrels.some(b=>b.mesh===o)))scene.remove(o);
   for(const b of bullets){if(!b.m)b.m=tracer();const sp=Math.hypot(b.vx,b.vy);b.m.position.set(b.x-b.vx*.4,groundY(b.x,b.y)+b.h,b.y-b.vy*.4);b.m.rotation.set(0,-Math.atan2(b.vy,b.vx),0);b.m.scale.set(sp*.9,b.owner==='player'?1:1.2,1)}
   const mk=STORY.marker();beam.visible=ring.visible=!!mk&&!CUT;if(mk){const gy=groundY(mk.x,mk.y);beam.position.set(mk.x,gy+260,mk.y);ring.position.set(mk.x,gy+.5,mk.y);ring.scale.setScalar(1+Math.sin(frame*.1)*.1)}
-  drawParts()}
+  CLUB.render();drawParts()}
 function cameraUpdate(){
   if(CUT){CUT.t++;const c=typeof CUT.cam==='function'?CUT.cam(CUT.t):CUT.cam,l=typeof CUT.look==='function'?CUT.look(CUT.t):CUT.look;
     if(CUT.t===1||typeof CUT.cam==='function'){camera.position.set(c.x,c.h,c.y)}else camera.position.lerp(_cam.set(c.x,c.h,c.y),.08);camLook.lerp(_look.set(l.x,l.h,l.y),CUT.t===1?1:.1);camera.lookAt(camLook);camera.fov=50;camera.updateProjectionMatrix();return}
   const fx=Math.cos(camYaw),fz=Math.sin(camYaw),inCar=!!P.car,sp=inCar?Math.abs(P.car.sp):0;
   const want=inCar?(P.car.kind==='suv'?135:120)+sp*4:72;let d=want;
   for(let t=8;t<=want;t+=8)if(solid(P.x-fx*t,P.y-fz*t)){d=Math.max(14,t-10);break}
-  const gy=groundY(P.x,P.y),hgt=gy+(inCar?40:30)+camPitch*(inCar?140:100)*(d/want),side=inCar?0:12;
+  const gy=groundY(P.x,P.y),hgt=Math.min(CLUB.in?52:1e9,gy+(inCar?40:30)+camPitch*(inCar?140:100)*(d/want)),side=inCar?0:12;
   const tx=P.x-fx*d-fz*side+rnd(-shake,shake)*.5,tz=P.y-fz*d+fx*side+rnd(-shake,shake)*.5;
   camera.position.lerp(_cam.set(tx,Math.max(hgt,gy+6),tz),P.dead?.03:.22);if(P.dead)camera.position.y+=.6;
-  camLook.lerp(_look.set(P.x+fx*50-fz*side*.5,gy+(inCar?20:24)-(camPitch-.3)*20,P.y+fz*50+fx*side*.5),.35);camera.lookAt(camLook);
+  camLook.lerp(_look.set(P.x+fx*50-fz*side*.5,gy+(inCar?20:24)-(camPitch-.3)*20,P.y+fz*50+fx*side*.5),.35);camera.lookAt(camLook);if(CLUB.drunk>0){const k=Math.min(1,CLUB.drunk/300),t=frame*.03;camera.rotateZ(Math.sin(t)*.09*k);camera.rotateX(Math.sin(t*.7)*.03*k)}
   const fov=60+(inCar?Math.min(14,sp*1.1):0);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*.1;camera.updateProjectionMatrix()}}
 function setQuality(q){quality=q;dprCap=q===2?1.5:1;renderer.shadowMap.enabled=q>0;sun.castShadow=q>0;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});rs();msg(q===2?'Graphics: ULTRA (bloom on)':'Graphics: FAST (bloom off)','#fff')}
 function draw(){

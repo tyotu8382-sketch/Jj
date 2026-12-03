@@ -52,6 +52,10 @@ function animBody(b,o){const B=b.bone,s=Math.sin(o.ph||0),a=o.amt||0;
   if(o.dead!==undefined){const d=Math.min(1,o.dead);const e=1-(1-d)*(1-d);b.mesh.rotation.z=e*PI/2;b.mesh.position.y+=e*2.4;
     B.uarmL.rotation.x=e*1.2;B.uarmR.rotation.x=-e*1.2;B.thighL.rotation.x=e*.25;B.thighR.rotation.x=-e*.25;B.head.rotation.y=e*.6;return}
   b.mesh.rotation.z=0;
+  if(o.dance){const t=(o.t||0)*.06;B.hips.rotation.y=Math.sin(t)*.35;B.hips.position.x=Math.sin(t)*.6;B.hips.position.y=13.4-Math.abs(Math.sin(t))*1.2;
+    B.torso.rotation.z=Math.sin(t*2)*.08;B.torso.rotation.x=Math.sin(t)*.12;B.head.rotation.x=-Math.sin(t)*.1;B.head.rotation.z=Math.sin(t*2)*.12;
+    B.uarmR.rotation.set(-.3,0,PI*.82);B.farmR.rotation.z=.3;B.uarmL.rotation.set(.4+Math.sin(t)*.3,0,.6+Math.sin(t*2)*.5);B.farmL.rotation.z=.9;
+    B.thighL.rotation.z=Math.max(0,Math.sin(t))*.4;B.shinL.rotation.z=-Math.max(0,Math.sin(t))*.7;B.thighR.rotation.z=Math.max(0,-Math.sin(t))*.25;return}
   if(o.sit){B.thighL.rotation.z=B.thighR.rotation.z=1.5;B.shinL.rotation.z=B.shinR.rotation.z=-1.45;B.uarmL.rotation.z=B.uarmR.rotation.z=.95;B.farmL.rotation.z=B.farmR.rotation.z=.55;
     B.uarmL.rotation.x=.2;B.uarmR.rotation.x=-.2;B.head.rotation.y=(o.look||0);B.torso.rotation.z=.08;return}
   B.thighL.rotation.z=s*.6*a;B.thighR.rotation.z=-s*.6*a;

@@ -35,7 +35,7 @@ const AUD=(()=>{let ctx=null,master,sfx,music,eng,engG,engF,sir,sirG,radioOn=tru
       engG.gain.setTargetAtTime(c&&!paused?.07+Math.min(.08,s*.008):0,t,.1);const rpm=40+s*9+(c&&c.thr>0?18:0);eng.frequency.setTargetAtTime(rpm,t,.08);eng.e2.frequency.setTargetAtTime(rpm*.5,t,.08);engF.frequency.setTargetAtTime(250+s*90,t,.1);
       let cd=1e9;for(const k of cars)if(k.cop&&!k.wreck&&(k.driver==='cop'))cd=Math.min(cd,Math.hypot(k.x-P.x,k.y-P.y));
       sirG.gain.setTargetAtTime(wanted()>0&&!paused?.06*vol(cd):0,t,.2);sir.frequency.setTargetAtTime(650+Math.sin(t*5)*230,t,.02);
-      music.gain.setTargetAtTime(c&&radioOn&&!paused&&!muted?.32:CUT&&!paused?.22:0,t,.5);if(nextNote<t)nextNote=t+.05;sched()}}})();
+      music.gain.setTargetAtTime((c&&radioOn||CLUB.in)&&!paused&&!muted?.36:CUT&&!paused?.22:0,t,.5);if(nextNote<t)nextNote=t+.05;sched()}}})();
 
 // ================= HUD =================
 const FONT='"Anton",Impact,"Arial Black",sans-serif',BODY='system-ui,-apple-system,"Segoe UI",sans-serif';
@@ -71,8 +71,11 @@ function hud(){X.setTransform(DPR,0,0,DPR,0,0);X.clearRect(0,0,W,H);if(!running)
     X.fillStyle='rgba(8,6,12,.78)';X.fillRect(W/2-maxW/2-20,by,maxW+40,bh);X.fillStyle=WHO[d.who]||'#fff';X.fillRect(W/2-maxW/2-20,by,4,bh);
     txt(d.who,W/2-maxW/2,by+20,17,WHO[d.who]||'#fff','left',0);let n=0;wrap(shown,maxW).forEach((l,i)=>txt(l,W/2-maxW/2,by+48+i*26,19,'#f4efe6','left',0,BODY))}
   else if(!CUT){const o=STORY.objective();if(o){const lines=wrap(o,maxW);lines.forEach((l,i)=>txt(l,W/2,H-44-(lines.length-1-i)*26,20,'#ffe9a8','center',4,BODY))}}
+  if(CLUB.in&&!CUT&&!DLG.cur)txt('T  tip a dancer ($20)   ·   B  buy a drink ($10)   ·   leave by the green EXIT',W/2,H-72,16,'#ff9ee0','center',4,BODY);
+  else if(!P.car&&!CUT&&Math.hypot(P.x-LOC.club.x,P.y-LOC.club.y)<70)txt('VELVET ROOM  ·  walk through the door',W/2,H*.5+76,18,'#ff7fe0','center',4);
   let y=H*.27;for(const m of msgs){X.globalAlpha=Math.min(1,m.life/30);txt(m.t,W/2,y,24,m.col,'center',5);y+=32}X.globalAlpha=1;
   for(const b of banners){const t=1-b.life/b.max,a=Math.min(1,b.life/40,t*8);X.globalAlpha=a;const s=Math.min(96,W/9)*(1+Math.max(0,.15-t)*2);txt(b.t,W/2,H*.4,s,b.col,'center',8);if(b.sub)txt(b.sub,W/2,H*.4+s*.75,Math.min(30,W/22),'#fff','center',5);X.globalAlpha=1;break}
+  if(P.bust>0){const bw=220;X.fillStyle='rgba(0,0,0,.6)';X.fillRect(W/2-bw/2,H*.5+80,bw,10);X.fillStyle='#4fc3f7';X.fillRect(W/2-bw/2+2,H*.5+82,(bw-4)*Math.min(1,P.bust/110),6);txt('BEING ARRESTED',W/2,H*.5+70,16,'#4fc3f7','center',3)}
   if(hurtFlash>.05){const g=X.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.9);g.addColorStop(0,'rgba(255,0,0,0)');g.addColorStop(1,`rgba(200,0,0,${hurtFlash*.55})`);X.fillStyle=g;X.fillRect(0,0,W,H)}
   if(P.dead){X.fillStyle=`rgba(30,20,20,${Math.min(.65,(220-P.dead)/80)})`;X.fillRect(0,0,W,H);txt('WASTED',W/2,H/2,Math.min(130,W/5),'#d32f2f','center',9)}}
 function minimap(){const S=Math.min(190,W*.3),x0=20,y0=H-S-20,Rv=1200,sc=S/(Rv*2),cx=x0+S/2,cy=y0+S/2;
@@ -82,6 +85,7 @@ function minimap(){const S=Math.min(190,W*.3),x0=20,y0=H-S-20,Rv=1200,sc=S/(Rv*2
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){const c=cells[i][j],[a,b]=toM(i*CELL+ROAD,j*CELL+ROAD);X.fillStyle=c.type==='park'?'#4e8f45':c.type==='lot'||c.type==='diner'||c.type==='garage'?'#6d6f75':'#9a958c';X.fillRect(a,b,(CELL-ROAD)*sc,(CELL-ROAD)*sc)}
   for(const c of cars)if(c.cop&&!c.wreck){const[a,b]=toM(c.x,c.y);X.fillStyle=frame%20<10?'#ff1744':'#2979ff';X.fillRect(a-3,b-3,6,6)}
   for(const t of STORY.targets()){const[a,b]=toM(t.x,t.y);X.fillStyle='#ff3b3b';X.beginPath();X.arc(a,b,4,0,TAU);X.fill()}
+  {const[a,b]=toM(LOC.club.x,LOC.club.y);X.fillStyle='#ff3df2';X.beginPath();X.arc(a,b,4.5,0,TAU);X.fill()}
   {const[a,b]=toM(LOC.hospital.x,LOC.hospital.y);X.fillStyle='#fff';X.fillRect(a-1.5,b-5,3,10);X.fillRect(a-5,b-1.5,10,3)}
   const mk=STORY.marker();if(mk){let[a,b]=toM(mk.x,mk.y);const d=Math.hypot(a,b);if(d>S/2-8){a=a/d*(S/2-8);b=b/d*(S/2-8)}X.fillStyle='#ffd21f';X.strokeStyle='#000';X.lineWidth=2;X.beginPath();X.arc(a,b,6,0,TAU);X.fill();X.stroke()}
   X.rotate(P.a);X.fillStyle='#fff';X.strokeStyle='#000';X.beginPath();X.moveTo(9,0);X.lineTo(-6,-6);X.lineTo(-3,0);X.lineTo(-6,6);X.closePath();X.fill();X.stroke();X.restore();
