@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "rust-mcp-server-generator": {
+      "commit": "248b8a4c2574212218cf6b219c9d8c6eca1eefca",
+      "computedHash": "6d340ffc7cbcb60447003d217b15c32c0dfacaacfaec7e0be057bb1aafc17984",
+      "skillPath": "skills/rust-mcp-server-generator/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
