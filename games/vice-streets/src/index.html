@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vice Streets</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<style>
+:root{--bg:#120d0a;--fg:#f6efe4;--accent:#ffd21f;--pink:#ff4fa3;--ink:#000;--muted:#d7c9d8;--display:"Anton",Impact,"Arial Black",sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden;user-select:none;-webkit-user-select:none}
+#gl,#hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 16px;background:linear-gradient(180deg,rgba(30,8,40,.25),rgba(18,6,24,.82));text-align:center}
+#start h1{font-family:var(--display);font-weight:400;font-size:clamp(64px,13vw,170px);line-height:.85;margin:0;color:var(--accent);letter-spacing:.01em;text-shadow:0 0 30px rgba(255,79,163,.7),6px 6px 0 var(--pink),11px 11px 0 var(--ink)}
+#start .sub{font-family:var(--display);font-size:clamp(16px,2.2vw,22px);letter-spacing:.14em;color:var(--fg);margin:0;text-shadow:2px 2px 0 #000}
+#start .keys{display:grid;grid-template-columns:auto auto;gap:6px 18px;font-family:var(--body);font-size:14px;text-align:left;color:var(--muted);background:rgba(0,0,0,.35);padding:14px 20px;border-radius:8px}
+#start .keys span:nth-child(odd){text-align:right;color:var(--fg)}
+kbd{font-family:var(--body);font-size:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-bottom-width:3px;border-radius:5px;padding:1px 6px;color:var(--fg)}
+.btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+#play,#cont{font-family:var(--display);font-size:26px;letter-spacing:.06em;padding:12px 44px;background:var(--accent);color:var(--ink);border:0;border-radius:3px;cursor:pointer;box-shadow:5px 5px 0 var(--pink)}
+#cont{background:#35f2ff;box-shadow:5px 5px 0 #7b2fbe;font-size:20px}
+#play:focus-visible,#cont:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+#start .note{font-family:var(--body);font-size:13px;color:var(--muted);margin:0}
+#start{overflow-y:auto}
+@media (max-height:680px){#start{justify-content:flex-start;padding-top:16px;gap:10px}#start h1{font-size:clamp(44px,9vh,90px)}#start .keys{font-size:12px;gap:2px 14px;padding:8px 14px}}
+@media (max-height:440px){#start .keys,#start .note{display:none}}
+[hidden]{display:none!important}
+#err{position:fixed;inset:auto 16px 16px;font-family:var(--body);color:var(--fg)}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="hud"></canvas>
+<div id="start">
+  <h1>VICE<br>STREETS</h1>
+  <p class="sub" id="sub">FIVE YEARS INSIDE. ONE NIGHT TO TAKE IT BACK.</p>
+  <div class="keys">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Walk / drive</span>
+    <span>Mouse</span><span>Look around (click to lock)</span>
+    <span>Click · <kbd>K</kbd></span><span>Shoot (auto-aim helps)</span>
+    <span><kbd>E</kbd></span><span>Get in / out · carjack</span>
+    <span><kbd>Space</kbd></span><span>Handbrake drift (car) · shoot (foot)</span>
+    <span><kbd>Shift</kbd></span><span>Sprint</span>
+    <span><kbd>Q</kbd></span><span>Switch weapon</span>
+    <span><kbd>Enter</kbd></span><span>Skip dialog / cutscene</span>
+    <span><kbd>R</kbd> <kbd>H</kbd> <kbd>M</kbd> <kbd>G</kbd></span><span>Radio · horn · mute · graphics</span>
+    <span><kbd>Esc</kbd></span><span>Pause</span>
+  </div>
+  <div class="btns"><button id="play" type="button">NEW GAME</button><button id="cont" type="button" hidden>CONTINUE</button></div>
+  <p class="note">Story: 6 missions + free roam. Wanted? Lose the cops or respray at Tito's ($100).</p>
+</div>
+<p id="err" hidden>The 3D engine didn't load. Check your internet connection and reload the page.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!--POSTFX-->
+<script>window.MODEL_DATA=/*MODELS*/;</script>
+<script>
+/*GAME*/
+</script>
+</body></html>
