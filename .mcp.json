@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rustudio": {
+      "type": "stdio",
+      "command": "./target/release/rustudio",
+      "args": ["mcp"]
+    }
+  }
+}
