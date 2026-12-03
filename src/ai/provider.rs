@@ -586,6 +586,18 @@ mod tests {
     }
 
     #[test]
+    fn every_offered_claude_model_but_haiku_gets_the_fallback() {
+        for (id, _) in crate::ai::settings::CLAUDE_MODELS {
+            assert_eq!(has_fallback(id), !id.starts_with("claude-haiku"), "{id}");
+        }
+        let b = claude_body(&cfg(Provider::Claude, "claude-fable-5-2", "max"), "s", &[], &History::default());
+        assert_eq!(b["fallbacks"], "default");
+        assert_eq!(b["output_config"]["effort"], "max");
+        // Thinking is always on for Fable 5.2: an explicit setting is a 400.
+        assert!(b.get("thinking").is_none());
+    }
+
+    #[test]
     fn a_screenshot_result_decodes_to_an_image() {
         let mut png = std::io::Cursor::new(Vec::new());
         image::RgbaImage::from_pixel(3, 2, image::Rgba([255, 0, 0, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();

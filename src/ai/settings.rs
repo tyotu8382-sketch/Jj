@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 use super::provider::Provider;
 
 /// The Claude models offered in the picker (the first is the default).
+/// Claude Fable 5.2 is Anthropic's most capable model (twice Opus 5.5's
+/// price per token, longer turns); Opus 5.5 stays the default.
 pub const CLAUDE_MODELS: &[(&str, &str)] = &[
-    ("claude-opus-5-5", "Claude Opus 5.5 (smartest)"),
+    ("claude-opus-5-5", "Claude Opus 5.5 (smart, the default)"),
+    ("claude-fable-5-2", "Claude Fable 5.2 (newest and smartest, 2x price)"),
     ("claude-sonnet-5-5", "Claude Sonnet 5.5 (fast, cheaper)"),
     ("claude-haiku-5-5", "Claude Haiku 5.5 (fastest, cheapest)"),
 ];
